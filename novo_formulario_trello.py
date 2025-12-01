@@ -1,4 +1,4 @@
-# app_novo_formulario.py
+# app_novo_formulario_final.py
 import streamlit as st
 import pandas as pd
 from datetime import datetime, time
@@ -19,11 +19,7 @@ st.set_page_config(
 
 # --- CSS CUSTOMIZADO ---
 st.markdown(f"""
-    <style>
-        div[data-testid="stHeader"], div[data-testid="stDecoration"] {{
-            visibility: hidden; height: 0%; position: fixed;
-        }}
-        
+    <style>        
         #autoclick-div {{
             display: none !important; 
         }}
@@ -84,10 +80,12 @@ def connect_to_gsheet():
     try:
         creds_dict = dict(st.secrets["google_credentials"])
         creds_dict['private_key'] = creds_dict['private_key'].replace('\\n', '\n')
+        
         gc = gspread.service_account_from_dict(creds_dict)
-        spreadsheet = gc.open("Respostas Formularios")
-        # IMPORTANTE: Crie uma aba chamada 'Novo_Formulario' na sua planilha
-        return spreadsheet.worksheet("Novo_Formulario") 
+        
+        # ##### ATUALIZADO: Nome da planilha e aba #####
+        spreadsheet = gc.open("novo_formulario_planilha") 
+        return spreadsheet.worksheet("novo_formulario") 
     except Exception as e:
         st.error(f"Erro ao conectar com o Google Sheets: {e}")
         return None
@@ -95,7 +93,7 @@ def connect_to_gsheet():
 ws_respostas = connect_to_gsheet()
 
 if ws_respostas is None:
-    st.error("Não foi possível conectar à aba 'Novo_Formulario'. Verifique se ela existe na planilha.")
+    st.error("Não foi possível conectar à aba 'novo_formulario' da planilha 'novo_formulario_planilha'.")
     st.stop()
 
 # --- CABEÇALHO DA APLICAÇÃO ---
@@ -113,11 +111,11 @@ with col2:
     """, unsafe_allow_html=True)
 
 
-# --- SEÇÃO DE IDENTIFICAÇÃO (PADRÃO + NOVOS CAMPOS) ---
+# --- SEÇÃO DE IDENTIFICAÇÃO ---
 with st.container(border=True):
     st.markdown("<h3 style='text-align: center;'>Identificação da Organização</h3>", unsafe_allow_html=True)
     
-    # Lógica de Validação do Link (Padrão dos seus scripts)
+    # Lógica de Validação do Link
     org_coletora_valida = "Instituto Wedja de Socionomia"
     link_valido = False
 
@@ -152,7 +150,6 @@ with st.container(border=True):
         st.error(f"Erro no link: {e}")
         link_valido = False
 
-    # Exibe o campo da organização
     st.text_input("Organização Coletora:", value=org_coletora_valida, disabled=True)
 
 if not link_valido:
@@ -192,7 +189,6 @@ with st.expander("Bloco 4 - Quadro de Registro de Dados", expanded=True):
     registros_bloco4 = []
     opcoes_hierarquia = ["Selecione...", "3° (Maior importância)", "2° (Média importância)", "1° (Menor importância)"]
     
-    # Cria 3 linhas de input
     for i in range(1, 4):
         st.markdown(f"**Item {i}**")
         c1, c2, c3 = st.columns([3, 2, 3])
@@ -231,23 +227,34 @@ if st.button("Finalizar e Enviar Respostas", type="primary"):
                 nome_limpo = org_coletora_valida.strip().upper()
                 id_organizacao = hashlib.md5(nome_limpo.encode('utf-8')).hexdigest()[:8].upper()
                 
-                # Monta a linha de dados plana (flat)
+                # ##### ALTERAÇÃO: Mapeamento exato para as colunas solicitadas #####
                 dados_envio = [
-                    timestamp_str,
-                    id_organizacao,
-                    org_coletora_valida,
-                    # Bloco 1
-                    nome, email, naturalidade, objetivo,
-                    # Bloco 2
-                    nome_aplicador, str(data_aplicacao), escolha_atividade, str(tempo_respostas),
-                    # Bloco 3
-                    frase_comportamento,
-                    # Bloco 4 - Item 1
-                    registros_bloco4[0]["Resposta"], registros_bloco4[0]["Hierarquia"], registros_bloco4[0]["Justificativa"],
-                    # Bloco 4 - Item 2
-                    registros_bloco4[1]["Resposta"], registros_bloco4[1]["Hierarquia"], registros_bloco4[1]["Justificativa"],
-                    # Bloco 4 - Item 3
-                    registros_bloco4[2]["Resposta"], registros_bloco4[2]["Hierarquia"], registros_bloco4[2]["Justificativa"]
+                    timestamp_str,                          # Timestamp
+                    id_organizacao,                         # ID_FORMULARIO
+                    nome,                                   # NOME_COMPLETO
+                    email,                                  # EMAIL
+                    naturalidade,                           # NATURALIDADE
+                    objetivo,                               # OBJETIVO
+                    nome_aplicador,                         # APLICADOR_NOME
+                    data_aplicacao.strftime('%d/%m/%Y'),    # DATA_APLICACAO
+                    escolha_atividade,                      # ESCOLHA_ATIVIDADE
+                    str(tempo_respostas),                   # TEMPO_RESPOSTAS
+                    frase_comportamento,                    # FRASE_COMPORTAMENTO
+                    
+                    # Item 1
+                    registros_bloco4[0]["Resposta"],        # NUMERO_RESPOSTA_1
+                    registros_bloco4[0]["Hierarquia"],      # HIERARQUIA_1
+                    registros_bloco4[0]["Justificativa"],   # JUSTIFICATIVA_1
+                    
+                    # Item 2
+                    registros_bloco4[1]["Resposta"],        # NUMERO_RESPOSTA_2
+                    registros_bloco4[1]["Hierarquia"],      # HIERARQUIA_2
+                    registros_bloco4[1]["Justificativa"],   # JUSTIFICATIVA_2
+                    
+                    # Item 3
+                    registros_bloco4[2]["Resposta"],        # NUMERO_RESPOSTA_3
+                    registros_bloco4[2]["Hierarquia"],      # HIERARQUIA_3
+                    registros_bloco4[2]["Justificativa"]    # JUSTIFICATIVA_3
                 ]
                 
                 ws_respostas.append_row(dados_envio, value_input_option='USER_ENTERED')
